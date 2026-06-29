@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Budget Tracker</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --surface: #161b22;
+    --surface2: #1c2330;
+    --surface3: #242c3a;
+    --border: #2a3547;
+    --border-strong: #3a4d66;
+    --teal: #1d9e75;
+    --teal-light: #5dcaa5;
+    --teal-dim: #0f6e56;
+    --blue: #1a6fa8;
+    --blue-light: #378add;
+    --green: #4a8c1c;
+    --green-light: #76c442;
+    --green-dim: #2d5c0e;
+    --red: #c0392b;
+    --red-light: #e74c3c;
+    --amber: #d4820a;
+    --text: #e6edf3;
+    --text-muted: #8b949e;
+    --text-dim: #526070;
+    --accent: #1d9e75;
+    --radius: 10px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    line-height: 1.5;
+  }
+
+  /* Subtle scanline texture inspired by anime aesthetic */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.04) 2px,
+      rgba(0,0,0,0.04) 4px
+    );
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .app { position: relative; z-index: 1; max-width: 960px; margin: 0 auto; padding: 1.5rem 1rem 4rem; }
+
+  /* Header */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 1.25rem 1.5rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    margin-bottom: 1.5rem;
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .logo-icon {
+    width: 36px; height: 36px;
+    background: linear-gradient(135deg, var(--teal-dim), var(--green-dim));
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+  }
+
+  .logo-text { font-size: 1.1rem; font-weight: 600; letter-spacing: 0.02em; color: var(--text); }
+  .logo-sub { font-size: 0.7rem; color: var(--text-dim); letter-spacing: 0.08em; text-transform: uppercase; }
+
+  .header-date { font-size: 0.8rem; color: var(--text-dim); }
+
+  /* Summary cards */
+  .summary-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1.1rem 1.25rem;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .stat-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+  }
+
+  .stat-card.income::before { background: var(--teal); }
+  .stat-card.expenses::before { background: var(--red); }
+  .stat-card.debt::before { background: var(--amber); }
+  .stat-card.net::before { background: var(--green-light); }
+
+  .stat-label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-dim); margin-bottom: 0.4rem; }
+  .stat-value { font-size: 1.7rem; font-weight: 700; letter-spacing: -0.02em; }
+  .stat-card.income .stat-value { color: var(--teal-light); }
+  .stat-card.expenses .stat-value { color: #e17070; }
+  .stat-card.debt .stat-value { color: #e8a040; }
+  .stat-card.net .stat-value { color: var(--green-light); }
+
+  .stat-sub { font-size: 0.75rem; color: var(--text-dim); margin-top: 0.3rem; }
+
+  /* Main layout */
+  .main-grid {
+    display: grid;
+    grid-template-columns: 1fr 340px;
+    gap: 1.25rem;
+  }
+
+  /* Panel */
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+
+  .panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.9rem 1.25rem;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface2);
+  }
+
+  .panel-title {
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-muted);
+    font-weight: 600;
+  }
+
+  .panel-body { padding: 1.25rem; }
+
+  /* Tabs */
+  .tabs {
+    display: flex;
+    gap: 2px;
+    background: var(--surface2);
+    border-bottom: 1px solid var(--border);
+    padding: 0 1.25rem;
+  }
+
+  .tab {
+    padding: 0.7rem 1rem;
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    color: var(--text-dim);
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    transition: all 0.15s;
+    background: none;
+    border-top: none;
+    border-left: none;
+    border-right: none;
+    color: var(--text-dim);
+    font-family: inherit;
+  }
+
+  .tab:hover { color: var(--text-muted); }
+  .tab.active { color: var(--teal-light); border-bottom-color: var(--teal); }
+
+  /* Transaction list */
+  .tx-list { display: flex; flex-direction: column; }
+
+  .tx-item {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.8rem 1.25rem;
+    border-bottom: 1px solid var(--border);
+    transition: background 0.1s;
+  }
+
+  .tx-item:hover { background: var(--surface2); }
+  .tx-item:last-child { border-bottom: none; }
+
+  .tx-cat {
+    width: 32px; height: 32px;
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 15px;
+    flex-shrink: 0;
+  }
+
+  .tx-info { flex: 1; min-width: 0; }
+  .tx-name { font-size: 0.88rem; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tx-date { font-size: 0.72rem; color: var(--text-dim); }
+  .tx-tag { font-size: 0.65rem; padding: 2px 6px; border-radius: 4px; background: var(--surface3); color: var(--text-dim); border: 1px solid var(--border); margin-left: 6px; }
+
+  .tx-amount { font-size: 0.92rem; font-weight: 600; flex-shrink: 0; }
+  .tx-amount.pos { color: var(--teal-light); }
+  .tx-amount.neg { color: #e17070; }
+
+  .tx-delete {
+    background: none; border: none; color: var(--text-dim); cursor: pointer;
+    font-size: 14px; padding: 4px; border-radius: 4px; opacity: 0;
+    transition: opacity 0.15s; font-family: inherit;
+  }
+  .tx-item:hover .tx-delete { opacity: 1; }
+  .tx-delete:hover { color: var(--red-light); background: rgba(192,57,43,0.15); }
+
+  /* Form */
+  .form-group { margin-bottom: 1rem; }
+  label { display: block; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.07em; color: var(--text-dim); margin-bottom: 0.4rem; }
+
+  input, select, textarea {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 0.6rem 0.8rem;
+    color: var(--text);
+    font-size: 0.88rem;
+    font-family: inherit;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+
+  input:focus, select:focus, textarea:focus {
+    border-color: var(--teal);
+    background: var(--surface3);
+  }
+
+  select option { background: var(--surface); }
+
+  .type-toggle {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 4px;
+    background: var(--surface2);
+    padding: 4px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+  }
+
+  .type-btn {
+    padding: 0.5rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    border: none;
+    border-radius: 5px;
+    cursor: pointer;
+    background: transparent;
+    color: var(--text-dim);
+    font-family: inherit;
+    transition: all 0.15s;
+  }
+
+  .type-btn:hover { color: var(--text-muted); }
+  .type-btn.income.active { background: rgba(29,158,117,0.2); color: var(--teal-light); }
+  .type-btn.expense.active { background: rgba(192,57,43,0.2); color: #e17070; }
+  .type-btn.debt.active { background: rgba(212,130,10,0.2); color: #e8a040; }
+
+  .submit-btn {
+    width: 100%;
+    padding: 0.7rem;
+    background: linear-gradient(135deg, var(--teal-dim), var(--green-dim));
+    border: 1px solid var(--teal);
+    border-radius: 8px;
+    color: var(--teal-light);
+    font-size: 0.82rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    cursor: pointer;
+    font-family: inherit;
+    transition: all 0.15s;
+  }
+
+  .submit-btn:hover {
+    background: linear-gradient(135deg, var(--teal), var(--green));
+    color: #fff;
+  }
+
+  /* Debt tracker */
+  .debt-item {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .debt-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.6rem; }
+  .debt-name { font-size: 0.9rem; font-weight: 600; }
+  .debt-bal { font-size: 1rem; font-weight: 700; color: #e8a040; }
+
+  .progress-bar {
+    height: 4px;
+    background: var(--surface3);
+    border-radius: 2px;
+    overflow: hidden;
+    margin: 0.5rem 0 0.4rem;
+  }
+
+  .progress-fill {
+    height: 100%;
+    border-radius: 2px;
+    background: linear-gradient(90deg, var(--teal-dim), var(--green-light));
+  }
+
+  .debt-meta { display: flex; justify-content: space-between; font-size: 0.72rem; color: var(--text-dim); }
+
+  /* Empty state */
+  .empty { text-align: center; padding: 2rem; color: var(--text-dim); font-size: 0.85rem; }
+
+  /* Category colors */
+  .cat-food { background: rgba(29,158,117,0.15); color: var(--teal-light); }
+  .cat-transport { background: rgba(55,138,221,0.15); color: #60a5fa; }
+  .cat-housing { background: rgba(103,51,183,0.15); color: #a78bfa; }
+  .cat-income { background: rgba(74,140,28,0.15); color: var(--green-light); }
+  .cat-debt { background: rgba(212,130,10,0.15); color: #e8a040; }
+  .cat-other { background: rgba(139,148,158,0.15); color: var(--text-muted); }
+  .cat-health { background: rgba(192,57,43,0.15); color: #f87171; }
+  .cat-entertainment { background: rgba(168,85,247,0.15); color: #c084fc; }
+
+  /* Chart area */
+  .mini-chart { display: flex; align-items: flex-end; gap: 4px; height: 60px; padding-top: 8px; }
+  .bar-wrap { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .bar { width: 100%; border-radius: 3px 3px 0 0; min-height: 2px; transition: height 0.3s ease; }
+  .bar-label { font-size: 0.6rem; color: var(--text-dim); }
+
+  .section-divider {
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--text-dim);
+    padding: 0.6rem 1.25rem;
+    background: var(--surface2);
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+  }
+
+  /* net bar */
+  .net-bar-wrap { padding: 0.8rem 1.25rem; border-bottom: 1px solid var(--border); }
+  .net-bar-label { display: flex; justify-content: space-between; font-size: 0.72rem; color: var(--text-dim); margin-bottom: 0.4rem; }
+  .net-bar-track { height: 6px; background: var(--surface3); border-radius: 3px; overflow: hidden; }
+  .net-bar-fill { height: 100%; border-radius: 3px; background: linear-gradient(90deg, var(--teal-dim), var(--green-light)); transition: width 0.5s ease; }
+
+  @media (max-width: 700px) {
+    .main-grid { grid-template-columns: 1fr; }
+    .summary-grid { grid-template-columns: 1fr 1fr; }
+  }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: var(--surface); }
+  ::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 3px; }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header>
+    <div class="logo">
+      <div class="logo-icon">💰</div>
+      <div>
+        <div class="logo-text">Budget Tracker</div>
+        <div class="logo-sub">Private · Local</div>
+      </div>
+    </div>
+    <div class="header-date" id="header-date"></div>
+  </header>
+
+  <div class="summary-grid" id="summary-grid">
+    <div class="stat-card income">
+      <div class="stat-label">Total Income</div>
+      <div class="stat-value" id="total-income">$0</div>
+      <div class="stat-sub" id="income-count">0 entries</div>
+    </div>
+    <div class="stat-card expenses">
+      <div class="stat-label">Total Expenses</div>
+      <div class="stat-value" id="total-expenses">$0</div>
+      <div class="stat-sub" id="expense-count">0 entries</div>
+    </div>
+    <div class="stat-card debt">
+      <div class="stat-label">Total Debt</div>
+      <div class="stat-value" id="total-debt">$0</div>
+      <div class="stat-sub" id="debt-count">0 debts tracked</div>
+    </div>
+  </div>
+
+  <!-- Net bar -->
+  <div class="panel" style="margin-bottom:1.25rem;">
+    <div class="net-bar-wrap">
+      <div class="net-bar-label">
+        <span>Spending rate</span>
+        <span id="net-label">Net: $0</span>
+      </div>
+      <div class="net-bar-track"><div class="net-bar-fill" id="net-bar" style="width:0%"></div></div>
+    </div>
+  </div>
+
+  <div class="main-grid">
+    <!-- Left: transactions -->
+    <div>
+      <div class="panel">
+        <div class="tabs">
+          <button class="tab active" onclick="switchTab('all')">All</button>
+          <button class="tab" onclick="switchTab('income')">Income</button>
+          <button class="tab" onclick="switchTab('expense')">Expenses</button>
+          <button class="tab" onclick="switchTab('debt')">Debt</button>
+        </div>
+
+        <div id="tx-list" class="tx-list">
+          <div class="empty">No transactions yet. Add one →</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right: form + debt summary -->
+    <div>
+      <div class="panel" style="margin-bottom:1.25rem;">
+        <div class="panel-header">
+          <span class="panel-title">Add Entry</span>
+        </div>
+        <div class="panel-body">
+          <div class="form-group">
+            <label>Type</label>
+            <div class="type-toggle">
+              <button class="type-btn income active" onclick="setType('income')">Income</button>
+              <button class="type-btn expense" onclick="setType('expense')">Expense</button>
+              <button class="type-btn debt" onclick="setType('debt')">Debt</button>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>Description</label>
+            <input type="text" id="desc" placeholder="e.g. Paycheck, Rent, Credit card..." />
+          </div>
+
+          <div class="form-group">
+            <label>Amount ($)</label>
+            <input type="number" id="amount" placeholder="0.00" min="0" step="0.01" />
+          </div>
+
+          <div class="form-group">
+            <label>Category</label>
+            <select id="category">
+              <option value="income">💵 Income</option>
+              <option value="housing">🏠 Housing</option>
+              <option value="food">🍔 Food</option>
+              <option value="transport">🚗 Transport</option>
+              <option value="health">❤️ Health</option>
+              <option value="entertainment">🎮 Entertainment</option>
+              <option value="debt">💳 Debt payment</option>
+              <option value="other">📦 Other</option>
+            </select>
+          </div>
+
+          <div class="form-group" id="debt-fields" style="display:none;">
+            <label>Original Amount ($)</label>
+            <input type="number" id="debt-original" placeholder="Total owed..." min="0" step="0.01" />
+          </div>
+
+          <div class="form-group">
+            <label>Date</label>
+            <input type="date" id="entry-date" />
+          </div>
+
+          <div class="form-group">
+            <label>Note (optional)</label>
+            <input type="text" id="note" placeholder="Extra detail..." />
+          </div>
+
+          <button class="submit-btn" onclick="addEntry()">+ Add Entry</button>
+        </div>
+      </div>
+
+      <!-- Debt summary panel -->
+      <div class="panel" id="debt-panel" style="display:none;">
+        <div class="panel-header">
+          <span class="panel-title">Debts</span>
+        </div>
+        <div class="panel-body" id="debt-panel-body"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const STORAGE_KEY = 'budget_tracker_v1';
+let data = { entries: [], debts: [] };
+let activeType = 'income';
+let activeTab = 'all';
+
+function load() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) data = JSON.parse(raw);
+  } catch(e) { data = { entries: [], debts: [] }; }
+  if (!data.entries) data.entries = [];
+  if (!data.debts) data.debts = [];
+}
+
+function save() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+}
+
+const catEmoji = { income:'💵', housing:'🏠', food:'🍔', transport:'🚗', health:'❤️', entertainment:'🎮', debt:'💳', other:'📦' };
+
+function setType(t) {
+  activeType = t;
+  document.querySelectorAll('.type-btn').forEach(b => b.classList.remove('active'));
+  document.querySelector('.type-btn.' + t).classList.add('active');
+
+  const cat = document.getElementById('category');
+  document.getElementById('debt-fields').style.display = t === 'debt' ? 'block' : 'none';
+
+  if (t === 'income') {
+    cat.value = 'income';
+  } else if (t === 'debt') {
+    cat.value = 'debt';
+  }
+}
+
+function addEntry() {
+  const desc = document.getElementById('desc').value.trim();
+  const amount = parseFloat(document.getElementById('amount').value);
+  const category = document.getElementById('category').value;
+  const date = document.getElementById('entry-date').value || new Date().toISOString().split('T')[0];
+  const note = document.getElementById('note').value.trim();
+
+  if (!desc || isNaN(amount) || amount <= 0) {
+    document.getElementById('desc').style.borderColor = '#c0392b';
+    document.getElementById('amount').style.borderColor = '#c0392b';
+    setTimeout(() => {
+      document.getElementById('desc').style.borderColor = '';
+      document.getElementById('amount').style.borderColor = '';
+    }, 1500);
+    return;
+  }
+
+  const entry = { id: Date.now(), type: activeType, desc, amount, category, date, note };
+
+  if (activeType === 'debt') {
+    const original = parseFloat(document.getElementById('debt-original').value);
+    entry.originalAmount = isNaN(original) ? amount : original;
+    data.debts.push(entry);
+  } else {
+    data.entries.push(entry);
+  }
+
+  save();
+  render();
+
+  document.getElementById('desc').value = '';
+  document.getElementById('amount').value = '';
+  document.getElementById('note').value = '';
+  document.getElementById('debt-original').value = '';
+}
+
+function deleteEntry(id, isDebt) {
+  if (isDebt) {
+    data.debts = data.debts.filter(d => d.id !== id);
+  } else {
+    data.entries = data.entries.filter(e => e.id !== id);
+  }
+  save();
+  render();
+}
+
+function switchTab(tab) {
+  activeTab = tab;
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  event.target.classList.add('active');
+  renderTxList();
+}
+
+function fmt(n) {
+  return '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function fmtDate(d) {
+  const dt = new Date(d + 'T00:00:00');
+  return dt.toLocaleDateString('en-US', { month:'short', day:'numeric', year:'numeric' });
+}
+
+function renderTxList() {
+  const list = document.getElementById('tx-list');
+  let items = [];
+
+  if (activeTab === 'all') {
+    items = [...data.entries, ...data.debts].sort((a,b) => b.date.localeCompare(a.date) || b.id - a.id);
+  } else if (activeTab === 'income') {
+    items = data.entries.filter(e => e.type === 'income').sort((a,b) => b.date.localeCompare(a.date));
+  } else if (activeTab === 'expense') {
+    items = data.entries.filter(e => e.type === 'expense').sort((a,b) => b.date.localeCompare(a.date));
+  } else if (activeTab === 'debt') {
+    items = [...data.debts].sort((a,b) => b.date.localeCompare(a.date));
+  }
+
+  if (!items.length) {
+    list.innerHTML = '<div class="empty">Nothing here yet.</div>';
+    return;
+  }
+
+  list.innerHTML = items.map(item => {
+    const isDebt = item.type === 'debt';
+    const isIncome = item.type === 'income';
+    const amtClass = isIncome ? 'pos' : 'neg';
+    const amtStr = (isIncome ? '+' : '-') + fmt(item.amount);
+    const catClass = 'cat-' + item.category;
+    const emoji = catEmoji[item.category] || '📦';
+    return `<div class="tx-item">
+      <div class="tx-cat ${catClass}">${emoji}</div>
+      <div class="tx-info">
+        <div class="tx-name">${item.desc}<span class="tx-tag">${item.category}</span></div>
+        <div class="tx-date">${fmtDate(item.date)}${item.note ? ' · ' + item.note : ''}</div>
+      </div>
+      <div class="tx-amount ${amtClass}">${amtStr}</div>
+      <button class="tx-delete" onclick="deleteEntry(${item.id}, ${isDebt})" title="Delete">✕</button>
+    </div>`;
+  }).join('');
+}
+
+function renderStats() {
+  const income = data.entries.filter(e => e.type === 'income').reduce((s,e) => s + e.amount, 0);
+  const expenses = data.entries.filter(e => e.type === 'expense').reduce((s,e) => s + e.amount, 0);
+  const totalDebt = data.debts.reduce((s,d) => s + d.amount, 0);
+
+  document.getElementById('total-income').textContent = fmt(income);
+  document.getElementById('total-expenses').textContent = fmt(expenses);
+  document.getElementById('total-debt').textContent = fmt(totalDebt);
+
+  const incCount = data.entries.filter(e => e.type === 'income').length;
+  const expCount = data.entries.filter(e => e.type === 'expense').length;
+  document.getElementById('income-count').textContent = incCount + ' entr' + (incCount === 1 ? 'y' : 'ies');
+  document.getElementById('expense-count').textContent = expCount + ' entr' + (expCount === 1 ? 'y' : 'ies');
+  document.getElementById('debt-count').textContent = data.debts.length + ' debt' + (data.debts.length === 1 ? '' : 's') + ' tracked';
+
+  const net = income - expenses;
+  document.getElementById('net-label').textContent = 'Net: ' + (net >= 0 ? '+' : '') + fmt(net);
+  const pct = income > 0 ? Math.min(100, (expenses / income) * 100) : 0;
+  document.getElementById('net-bar').style.width = pct + '%';
+  document.getElementById('net-bar').style.background = pct > 90
+    ? 'linear-gradient(90deg, #c0392b, #e74c3c)'
+    : pct > 70
+    ? 'linear-gradient(90deg, #d4820a, #e8a040)'
+    : 'linear-gradient(90deg, var(--teal-dim), var(--green-light))';
+}
+
+function renderDebtPanel() {
+  const panel = document.getElementById('debt-panel');
+  const body = document.getElementById('debt-panel-body');
+  if (!data.debts.length) { panel.style.display = 'none'; return; }
+  panel.style.display = 'block';
+
+  body.innerHTML = data.debts.map(d => {
+    const pct = d.originalAmount > 0 ? Math.min(100, (1 - d.amount / d.originalAmount) * 100) : 0;
+    return `<div class="debt-item">
+      <div class="debt-header">
+        <div>
+          <div class="debt-name">${d.desc}</div>
+          <div style="font-size:0.72rem;color:var(--text-dim);margin-top:2px">${fmtDate(d.date)}${d.note ? ' · ' + d.note : ''}</div>
+        </div>
+        <div style="text-align:right">
+          <div class="debt-bal">${fmt(d.amount)}</div>
+          <button onclick="deleteEntry(${d.id}, true)" style="font-size:0.65rem;color:var(--text-dim);background:none;border:none;cursor:pointer;font-family:inherit;padding:2px 0;">remove</button>
+        </div>
+      </div>
+      <div class="progress-bar"><div class="progress-fill" style="width:${pct.toFixed(1)}%"></div></div>
+      <div class="debt-meta">
+        <span>${pct.toFixed(0)}% paid off</span>
+        <span>Original: ${fmt(d.originalAmount)}</span>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function render() {
+  renderStats();
+  renderTxList();
+  renderDebtPanel();
+}
+
+function init() {
+  load();
+
+  const now = new Date();
+  document.getElementById('header-date').textContent = now.toLocaleDateString('en-US', { weekday:'long', month:'long', day:'numeric', year:'numeric' });
+  document.getElementById('entry-date').value = now.toISOString().split('T')[0];
+
+  render();
+}
+
+init();
+</script>
+</body>
+</html>
